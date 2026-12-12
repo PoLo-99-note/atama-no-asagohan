@@ -1,0 +1,41 @@
+# 毎朝、LINE公式アカウントの友だち全員に「今日の朝ごはん」の通知を送る。
+# 必要なもの：リポジトリの Secrets に LINE_CHANNEL_ACCESS_TOKEN（Messaging API のチャネルアクセストークン）
+# 費用：0円プランは月200通まで。友だち1人につき月30〜31通使う（6人くらいまで）。
+#       上限を超えると請求はされず、送れなくなるだけ（このジョブが失敗し、GitHubからメールが届く）。
+name: 毎朝の通知
+
+on:
+  schedule:
+    # 日本時間 9:55（= UTC 0:55）。GitHubの混雑で数分〜遅れることがあるため、少し早めにしている。
+    - cron: "55 0 * * *"
+  workflow_dispatch: # Actions の画面から手動で送る（テスト用。友だち全員に届くので注意）
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: LINEで友だち全員に送る
+        env:
+          TOKEN: ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}
+          TEXT: |-
+            おはようございます☀️
+            今日の「あたまの朝ごはん」ができました🍚
+            トーク画面の下の「朝ごはん」メニューか、こちらからどうぞ。
+            https://liff.line.me/2013142180-I2m6Iyky
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "Secrets に LINE_CHANNEL_ACCESS_TOKEN が設定されていません"
+            exit 1
+          fi
+          body=$(jq -n --arg t "$TEXT" '{messages: [{type: "text", text: $t}]}')
+          status=$(curl -s -o res.json -w '%{http_code}' -X POST https://api.line.me/v2/bot/message/broadcast \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "X-Line-Retry-Key: $(cat /proc/sys/kernel/random/uuid)" \
+            -d "$body")
+          echo "HTTP $status"
+          cat res.json; echo
+          if [ "$status" = "429" ]; then
+            echo "今月の無料メッセージ数（200通）を使い切った可能性があります。請求は発生しません。"
+          fi
+          [ "$status" = "200" ]
