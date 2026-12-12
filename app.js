@@ -50,7 +50,10 @@
     const it = SHOPPING_ITEMS[Math.floor(rng() * SHOPPING_ITEMS.length)];
     const price = (8 + Math.floor(rng() * 23)) * 10; // 80〜300円
     const count = 2 + Math.floor(rng() * 3); // 2〜4
-    const ans = price * count;
+    const sum = price * count;
+    // むずかしめ：4回に1回くらい、1,000円出したときの「おつり」を聞く
+    const change = sum < 1000 && rng() < 0.25;
+    const ans = change ? 1000 - sum : sum;
     const candidates = shuffle([ans + price, ans - price, ans + 100, ans - 100, ans + 10 * count, ans - 10 * count], rng);
     const wrong = [];
     for (const c of candidates) {
@@ -58,7 +61,9 @@
     }
     const yen = (n) => n.toLocaleString("ja-JP") + "円";
     return {
-      q: "1" + it.unit + " " + price + "円の" + it.name + "を " + count + it.unit + " 買うと、ぜんぶでいくら？",
+      q: change
+        ? "1" + it.unit + " " + price + "円の" + it.name + "を " + count + it.unit + " 買って、1,000円出しました。おつりはいくら？"
+        : "1" + it.unit + " " + price + "円の" + it.name + "を " + count + it.unit + " 買うと、ぜんぶでいくら？",
       a: yen(ans),
       wrong: wrong.map(yen),
     };
