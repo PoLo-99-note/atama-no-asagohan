@@ -468,15 +468,14 @@
 
   // ---------- 記録をサーバーにも保存する ----------
   // LINEの中で開いたときだけ。LINEの本人確認（IDトークン）を付けて送る。
-  // 送るのは「いただいた日」と「体操をしたか」だけ（正解数は送らない）。
+  // 送るのは「いただいた日」だけ（正解数・体操をしたかは送らない。スタンプとはんこには日付しか使わないため）。
   function apiReady() {
     return typeof API_URL !== "undefined" && API_URL && liffReady && window.liff.isLoggedIn() && !!window.liff.getIDToken();
   }
   function syncNow() {
     if (!apiReady()) return Promise.resolve(false);
     const data = migrate(load());
-    const days = {};
-    Object.keys(data.days).forEach((k) => { days[k] = data.days[k].body ? 1 : 0; });
+    const days = Object.keys(data.days);
     return fetch(API_URL + "/sync", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -486,11 +485,15 @@
       .then((res) => {
         if (!res || !res.days) return false;
         // サーバーにだけある日（機種変更・別の端末）を端末に取り込む
+        // （返事は日付の一覧。古い形の { 日付: 1 } にも対応）
+        const serverDays = Array.isArray(res.days) ? res.days : Object.keys(res.days);
         const d = migrate(load());
         let changed = false;
-        Object.keys(res.days).forEach((k) => {
-          if (!d.days[k]) { d.days[k] = { score: null, body: !!res.days[k] }; changed = true; }
-          else if (res.days[k] && !d.days[k].body) { d.days[k].body = true; changed = true; }
+        serverDays.forEach((k) => {
+          if (typeof k === "string" && /^\d{4}-\d{2}-\d{2}$/.test(k) && !d.days[k]) {
+            d.days[k] = { score: null, body: false };
+            changed = true;
+          }
         });
         const keys = Object.keys(d.days).sort();
         const latest = keys[keys.length - 1];
