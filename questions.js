@@ -119,22 +119,45 @@ const MEMORY_ITEMS = [
 ];
 
 // からだの時間。出典のある運動だけを入れる。
-const SRC_TENTOU = {
-  name: "健康長寿ネット（長寿科学振興財団）「転倒予防」",
-  url: "https://www.tyojyu.or.jp/net/byouki/rehabilitation/tentou-yobou.html",
+const SRC_LOCOMO = {
+  name: "ロコモONLINE（日本整形外科学会）「ロコトレ」",
+  url: "https://locomo-joa.jp/check/locotre/",
 };
 const SRC_COGNICISE = {
   name: "健康長寿ネット（長寿科学振興財団）「コグニサイズ」国立長寿医療研究センター考案",
   url: "https://www.tyojyu.or.jp/net/byouki/ninchishou/cognicise.html",
 };
 
-// 体だけの運動（転倒予防）
+// 体だけの運動（ロコトレ：日本整形外科学会）
+// note を書くと、画面の注意書きをその運動用に差し替える。
 const BODY_SIMPLE = [
   {
     icon: "🦶",
     title: "かかと上げ 10回",
     steps: ["椅子の背か壁につかまって立ちます", "かかとを ゆっくり上げて、ゆっくり下ろします", "これを 10回"],
-    src: SRC_TENTOU,
+    note: "かかとを上げすぎないように。ふらつくときはお休みしましょう。",
+    src: SRC_LOCOMO,
+  },
+  {
+    icon: "🦩",
+    title: "片足立ち 左右1分ずつ",
+    steps: ["机など、しっかりつかまれる物のそばに立ちます", "つかまったまま、床につかない程度に片足を上げます", "そのまま1分。反対の足も1分"],
+    note: "かならず、つかまって行いましょう。ふらつくときはお休みしましょう。",
+    src: SRC_LOCOMO,
+  },
+  {
+    icon: "🪑",
+    title: "いすで立ち座り 5回",
+    steps: ["いすに腰かけ、前の机に手をつきます", "ゆっくり立ち上がり、ゆっくり座ります", "これを 5回。息は止めずに"],
+    note: "机に手をついたままで大丈夫です。痛いときはお休みしましょう。",
+    src: SRC_LOCOMO,
+  },
+  {
+    icon: "🦵",
+    title: "ゆっくりスクワット 5回",
+    steps: ["机に手をついて、足を肩はばに開いて立ちます", "お尻を後ろに引くように、2〜3秒かけてゆっくりひざを曲げます", "ゆっくり元にもどります。これを 5回"],
+    note: "ひざはつま先より前に出さず、深く曲げすぎないように。痛いときはお休みしましょう。",
+    src: SRC_LOCOMO,
   },
 ];
 

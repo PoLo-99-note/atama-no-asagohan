@@ -81,7 +81,9 @@
     MEMORY_ITEMS.forEach((m) => { emojiOf[m.n] = m.e; });
 
     // 体操は日替わり：体だけの運動と、頭と体を同時に使う運動を交互に
-    const body = day % 2 === 0 ? pickDaily(BODY_SIMPLE, 44, day) : pickDaily(BODY_COGNI, 55, day);
+    // （1日おきなので、日数を2で割った値で選ぶ。そうしないと偶数番目／奇数番目しか出ない）
+    const half = Math.floor(day / 2);
+    const body = day % 2 === 0 ? pickDaily(BODY_SIMPLE, 44, half) : pickDaily(BODY_COGNI, 55, half);
 
     return {
       key: key,
@@ -218,7 +220,7 @@
       '<div class="hero small" aria-hidden="true">' + b.icon + "</div>" +
       "<h2>" + esc(b.title) + "</h2>" +
       '<ol class="steps">' + b.steps.map((s) => "<li>" + esc(s) + "</li>").join("") + "</ol>" +
-      '<p class="note">ふらつくときは座ったままで。痛いときはお休みしましょう。</p>' +
+      '<p class="note">' + esc(b.note || "ふらつくときは座ったままで。痛いときはお休みしましょう。") + "</p>" +
       '<p class="source">参考：<a href="' + b.src.url + '" target="_blank" rel="noopener">' + esc(b.src.name) + "</a></p>" +
       '<div class="spacer"></div>' +
       '<button class="btn btn-main" id="did">できた！</button>' +
