@@ -106,17 +106,39 @@
   function save(data) {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); } catch (e) { /* 保存できなくても続ける */ }
   }
+  // 記録は日ごとに days[日付] = { score, body } で残す（スタンプ帳とおかずに使う）
+  function migrate(data) {
+    if (!data.days) {
+      data.days = {};
+      if (data.lastDone) data.days[data.lastDone] = { score: data.lastScore || 0, body: !!data.bodyDone };
+    }
+    return data;
+  }
+  function count(data) {
+    return Object.keys(data.days || {}).length;
+  }
   function finish(key, score, bodyDone) {
-    const data = load();
+    const data = migrate(load());
     if (data.lastDone !== key) {
       const y = new Date(); y.setDate(y.getDate() - 1);
       data.streak = data.lastDone === dateKey(y) ? (data.streak || 0) + 1 : 1;
       data.lastDone = key;
       data.lastScore = score;
       data.bodyDone = bodyDone;
+      data.days[key] = { score: score, body: bodyDone };
       save(data);
     }
     return data;
+  }
+
+  // ---------- お楽しみ：おかずが増える ----------
+  function mealsFor(n) { return MEALS.filter((m) => m.at <= n); }
+  function nextMeal(n) { return MEALS.find((m) => m.at > n); }
+  function newMeal(n) { return MEALS.find((m) => m.at === n); }
+  function trayHtml(n) {
+    return '<div class="tray" aria-label="' + mealsFor(n).map((m) => m.n).join("、") + '">' +
+      mealsFor(n).map((m) => '<span class="dish"><span class="e" aria-hidden="true">' + m.e + "</span>" + m.n + "</span>").join("") +
+      "</div>";
   }
 
   // ---------- 画面 ----------
@@ -140,18 +162,21 @@
   const dateText = (now.getMonth() + 1) + "月" + now.getDate() + "日（" + WEEK[now.getDay()] + "）";
 
   function home() {
-    const data = load();
+    const data = migrate(load());
     if (data.lastDone === today.key) return done(data);
+    const n = count(data);
     show(
       '<p class="date">' + dateText + "</p>" +
       "<h1>あたまの朝ごはん</h1>" +
       '<div class="hero" aria-hidden="true">🍚</div>' +
       '<p class="lead">今日の5問をどうぞ。<br>3分ほどで終わります。</p>' +
-      (data.streak && data.lastDone ? '<p class="lead">これまで <b>' + data.streak + "日</b> つづけています</p>" : "") +
+      (n ? '<p class="lead">これまで <b>' + n + "回</b> いただきました</p>" : "") +
       '<div class="spacer"></div>' +
-      '<button class="btn btn-main" id="start">はじめる</button>'
+      '<button class="btn btn-main" id="start">はじめる</button>' +
+      (n ? '<button class="btn btn-sub" id="stamps">スタンプ帳を見る</button>' : "")
     );
     on("start", memorize);
+    on("stamps", () => stamps(0, home));
   }
 
   function memorize() {
@@ -249,29 +274,38 @@
   }
 
   function shareText(data) {
-    const url = appUrl();
+    const n = count(data);
+    const added = newMeal(n);
     return "今日の「あたまの朝ごはん」いただきました🍚\n" +
       total + "問中 " + data.lastScore + "問 せいかい" +
       (data.bodyDone ? "、体操もしました💪" : "") +
-      (data.streak > 1 ? "（" + data.streak + "日つづけています）" : "") +
-      "\n" + url;
+      "\nこれまで " + n + "回" +
+      (added && n > 1 ? "。朝ごはんに「" + added.n + "」が増えました" + added.e : "") +
+      "\n" + appUrl();
   }
 
   function done(data) {
+    const n = count(data);
+    const added = newMeal(n);
+    const next = nextMeal(n);
     const text = shareText(data);
     const lineUrl = "https://line.me/R/share?text=" + encodeURIComponent(text);
     show(
       '<p class="date">' + dateText + "</p>" +
       "<h1>ごちそうさまでした！</h1>" +
-      '<div class="hero" aria-hidden="true">😊</div>' +
-      '<div class="card"><p>' + total + '問中</p><p class="big">' + data.lastScore + "問 せいかい</p>" +
-      (data.bodyDone ? "<p>からだの体操も できました💪</p>" : "") +
-      "<p>" + (data.streak > 1 ? data.streak + "日 つづけています" : "きょうが 1日目です") + "</p></div>" +
-      '<p class="lead">また明日の朝も、どうぞ。</p>' +
+      '<p class="qlabel">' + n + "回目の 朝ごはん</p>" +
+      trayHtml(n) +
+      (added && n > 1
+        ? '<p class="levelup">🎉 「' + esc(added.n) + "」が 増えました！</p>"
+        : next ? '<p class="nextmeal">あと ' + (next.at - n) + "回で「" + esc(next.n) + "」が 増えます</p>" : "") +
+      '<div class="card"><p class="big">' + total + "問中 " + data.lastScore + "問 せいかい</p>" +
+      (data.bodyDone ? "<p>からだの体操も できました💪</p>" : "") + "</div>" +
       '<div class="spacer"></div>' +
       '<p class="feedback good" id="sent"></p>' +
-      '<a class="btn btn-line" id="share" href="' + lineUrl + '" target="_blank" rel="noopener">家族にLINEで送る</a>'
+      '<a class="btn btn-line" id="share" href="' + lineUrl + '" target="_blank" rel="noopener">家族にLINEで送る</a>' +
+      '<button class="btn btn-sub" id="stamps">スタンプ帳を見る</button>'
     );
+    on("stamps", () => stamps(0, () => done(data)));
     on("share", (ev) => {
       if (!canPickTarget()) return; // ふつうのリンクとして共有画面を開く
       ev.preventDefault();
@@ -281,6 +315,40 @@
         })
         .catch(() => { location.href = lineUrl; });
     });
+  }
+
+  // ---------- スタンプ帳（月ごとのカレンダー） ----------
+  function stamps(offset, back) {
+    const data = migrate(load());
+    const first = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+    const y = first.getFullYear(), m = first.getMonth();
+    const daysIn = new Date(y, m + 1, 0).getDate();
+    let cells = WEEK.map((w, i) => '<div class="wd' + (i === 0 ? " sun" : i === 6 ? " sat" : "") + '">' + w + "</div>").join("");
+    for (let i = 0; i < first.getDay(); i++) cells += "<div></div>";
+    let monthCount = 0;
+    for (let d = 1; d <= daysIn; d++) {
+      const key = dateKey(new Date(y, m, d));
+      const got = data.days && data.days[key];
+      if (got) monthCount++;
+      cells += '<div class="day' + (got ? " got" : "") + (key === today.key ? " today" : "") + '">' +
+        '<span class="num">' + d + "</span>" + (got ? '<span class="stamp" aria-label="いただきました">🍚</span>' : "") + "</div>";
+    }
+    const hasPrev = Object.keys(data.days || {}).some((k) => k < dateKey(first));
+    show(
+      "<h1>スタンプ帳</h1>" +
+      '<div class="monthbar">' +
+      (hasPrev ? '<button class="mbtn" id="prev">◀ 前の月</button>' : "<span></span>") +
+      "<b>" + y + "年 " + (m + 1) + "月</b>" +
+      (offset < 0 ? '<button class="mbtn" id="next">次の月 ▶</button>' : "<span></span>") +
+      "</div>" +
+      '<div class="cal">' + cells + "</div>" +
+      '<p class="lead">この月は <b>' + monthCount + "回</b>、これまで <b>" + count(data) + "回</b></p>" +
+      '<div class="spacer"></div>' +
+      '<button class="btn btn-main" id="back">もどる</button>'
+    );
+    on("prev", () => stamps(offset - 1, back));
+    on("next", () => stamps(offset + 1, back));
+    on("back", back);
   }
 
   initLiff();
