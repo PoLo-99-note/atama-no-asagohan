@@ -34,11 +34,46 @@
     }
     return a;
   }
-  // 毎日ちがう問題が順番に出るよう、固定の並びから日付で選ぶ
-  function pickDaily(pool, salt, day) {
-    const order = shuffle(pool, makeRng(salt));
-    return order[day % order.length];
+  // ---------- 今日の問題を選ぶ（追加しても並びが崩れない） ----------
+  // 並び：ADDED のまとまりごとにシャッフルし、追加した順に後ろへつなげる。
+  // 進み方：開始日（EPOCH）から1日1つずつ進み、その日までに足された分を出し切ったら先頭にもどる。
+  // そのため、問題を後ろに足しても、今の並びや今日の問題は変わらず、一周するまで同じ問題は出ない。
+  const EPOCH = "2026-12-12";
+  function keyToDay(key) {
+    const p = key.split("-").map(Number);
+    return Math.floor(Date.UTC(p[0], p[1] - 1, p[2]) / 86400000);
   }
+  function buildOrder(pool, batches, salt) {
+    const out = [];
+    let start = 0;
+    batches.forEach((b, bi) => {
+      const part = pool.slice(start, start + b[1]);
+      start += b[1];
+      shuffle(part, makeRng(salt * 100 + bi)).forEach((item) => out.push({ item: item, from: keyToDay(b[0]) }));
+    });
+    if (start < pool.length) {
+      // ADDED に書き忘れた分は、最後に書いた日に足したものとして後ろにつなげる
+      const last = batches.length ? keyToDay(batches[batches.length - 1][0]) : keyToDay(EPOCH);
+      pool.slice(start).forEach((item) => out.push({ item: item, from: last }));
+    }
+    return out;
+  }
+  // useDay(t)：その日にこのリストから出すか（体操は1日おき）
+  function pickSeq(pool, batches, salt, day, useDay) {
+    const order = buildOrder(pool, batches || [], salt);
+    const start = keyToDay(EPOCH);
+    if (day < start) return order[((day % order.length) + order.length) % order.length].item;
+    let pos = -1;
+    for (let t = start; t <= day; t++) {
+      if (useDay && !useDay(t)) continue;
+      let avail = 0;
+      while (avail < order.length && order[avail].from <= t) avail++;
+      pos++;
+      if (pos >= avail) pos = 0;
+    }
+    return order[Math.max(pos, 0)].item;
+  }
+
 
   // ---------- 今日の問題をつくる ----------
   function toQuestion(label, item, rng, render) {
@@ -86,19 +121,18 @@
     MEMORY_ITEMS.forEach((m) => { emojiOf[m.n] = m.e; });
 
     // 体操は日替わり：体だけの運動と、頭と体を同時に使う運動を交互に
-    // （1日おきなので、日数を2で割った値で選ぶ。そうしないと偶数番目／奇数番目しか出ない）
-    const half = Math.floor(day / 2);
-    const body = day % 2 === 0 ? pickDaily(BODY_SIMPLE, 44, half) : pickDaily(BODY_COGNI, 55, half);
+    const even = (t) => t % 2 === 0, odd = (t) => t % 2 === 1;
+    const body = even(day) ? pickSeq(BODY_SIMPLE, ADDED.BODY_SIMPLE, 44, day, even) : pickSeq(BODY_COGNI, ADDED.BODY_COGNI, 55, day, odd);
 
     return {
       key: key,
       remember: remember,
       body: body,
       questions: [
-        toQuestion("なつかしクイズ", pickDaily(NATSUKASHI, 11, day), rng),
-        toQuestion("ことばクイズ", pickDaily(KOTOBA, 22, day), rng),
+        toQuestion("なつかしクイズ", pickSeq(NATSUKASHI, ADDED.NATSUKASHI, 11, day), rng),
+        toQuestion("ことばクイズ", pickSeq(KOTOBA, ADDED.KOTOBA, 22, day), rng),
         toQuestion("おかいもの", makeShopping(rng), rng),
-        toQuestion("なかまはずれ", pickDaily(NAKAMA, 33, day), rng),
+        toQuestion("なかまはずれ", pickSeq(NAKAMA, ADDED.NAKAMA, 33, day), rng),
         toQuestion("思い出しクイズ", memoryQ, rng, (c) => '<span class="e">' + emojiOf[c] + "</span>" + c),
       ],
     };
