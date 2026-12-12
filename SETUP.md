@@ -55,9 +55,10 @@ LIFFで開くページは、`https://` で始まる公開URLである必要が�
    | サイズ | **Full** |
    | エンドポイントURL | `https://polo-99-note.github.io/atama-no-asagohan/` |
    | Scope | 最小限（`openid` のみでよい。プロフィールは使わない） |
-   | ボットリンク機能 | Off（あとで通知を足すときに見直す） |
+   | 友だち追加オプション | **Off**（公式アカウントとチャネルをつなぐ設定が別に必要なため。あとで見直す） |
 
-5. 同じLIFFタブで **Share Target Picker** を **オン** にします（家族に送る機能で使います）。
+5. LIFFアプリを追加したあと、チャネルの **LIFF** タブで **シェアターゲットピッカー** のスイッチを **オン** にします（追加の入力画面にはありません。家族に送る相手を選ぶ画面で使います）。
+   - 見つからなくても公開はできます。その場合、「家族にLINEで送る」はLINEのふつうの共有画面で開きます。
 6. 表示された **LIFF ID**（例：`1234567890-AbCdEfGh`）をコピーします。
 
 参考：[LIFFアプリを開発する（LINE Developers）](https://developers.line.biz/ja/docs/liff/developing-liff-apps/)
