@@ -9,6 +9,6 @@ LINE_LOGIN_CHANNEL_ID = "2013142180"
 [[d1_databases]]
 binding = "DB"
 database_name = "atama-no-asagohan"
-database_id = "ここにデータベースIDを入れる"
+database_id = "bafa8995-fda3-4991-a726-400516fdf453"
 
 # USER_ID_SALT（利用者番号の変換に使う秘密の値）は、wrangler secret put で登録する。このファイルには書かない。
