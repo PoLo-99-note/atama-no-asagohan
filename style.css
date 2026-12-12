@@ -122,17 +122,30 @@ p { margin: 8px 0; }
 .source { font-size: 16px; color: var(--sub); }
 .source a { color: var(--sub); }
 
-/* お楽しみ：お膳 */
-.tray {
-  display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 10px;
-  background: #f3e3c8; border: 4px solid #d9bf94; border-radius: 22px;
-  padding: 14px 10px; margin: 8px 0;
-}
-.dish { display: flex; flex-direction: column; align-items: center; font-size: 15px; min-width: 64px; }
-.dish .e { font-size: 44px; line-height: 1.2; }
-.levelup { text-align: center; font-size: 24px; font-weight: bold; color: var(--accent-dark); margin: 8px 0; }
-.nextmeal { text-align: center; font-size: 19px; color: var(--sub); margin: 6px 0; }
+/* お楽しみ：はんこ・表彰状 */
+.lead small { font-size: 17px; color: var(--sub); white-space: nowrap; }
 .card .big { font-size: 26px; margin: 4px 0; }
+.hanko {
+  width: 140px; height: 140px; margin: 8px auto; border-radius: 50%;
+  border: 5px solid #c8352b; box-shadow: inset 0 0 0 3px #fff8ec, inset 0 0 0 6px #c8352b;
+  color: #c8352b; font-weight: bold; font-size: 18px; line-height: 1.25; letter-spacing: -0.02em;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  transform: rotate(-12deg); background: rgba(200, 53, 43, 0.04);
+}
+.hanko.small { width: 80px; height: 80px; font-size: 10.5px; border-width: 3px; box-shadow: inset 0 0 0 2px #fff8ec, inset 0 0 0 4px #c8352b; margin: 4px; }
+.hanko.kaikin { font-size: 30px; }
+.hanko.kaikin.small { font-size: 18px; }
+.award { text-align: center; margin: 8px 0; }
+.award p { font-size: 22px; font-weight: bold; color: var(--accent-dark); margin: 4px 0; }
+.certificate {
+  position: relative; text-align: center; background: #fffdf6; margin: 8px 0; padding: 16px 12px 12px;
+  border: 6px double #b8892f; border-radius: 6px; font-size: 19px; line-height: 1.7;
+}
+.certificate .ctitle { font-size: 32px; font-weight: bold; letter-spacing: 0.2em; margin: 0 0 6px; }
+.certificate .cfrom { text-align: right; font-size: 16px; color: var(--sub); margin: 6px 0 0; }
+.certificate .cfoot { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
+.certificate .cfoot .cfrom { margin: 0; }
+.hankos { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px; }
 
 /* スタンプ帳 */
 .monthbar { display: flex; justify-content: space-between; align-items: center; margin: 8px 0; font-size: 22px; white-space: nowrap; }

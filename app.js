@@ -131,14 +131,46 @@
     return data;
   }
 
-  // ---------- お楽しみ：おかずが増える ----------
-  function mealsFor(n) { return MEALS.filter((m) => m.at <= n); }
-  function nextMeal(n) { return MEALS.find((m) => m.at > n); }
-  function newMeal(n) { return MEALS.find((m) => m.at === n); }
-  function trayHtml(n) {
-    return '<div class="tray" aria-label="' + mealsFor(n).map((m) => m.n).join("、") + '">' +
-      mealsFor(n).map((m) => '<span class="dish"><span class="e" aria-hidden="true">' + m.e + "</span>" + m.n + "</span>").join("") +
-      "</div>";
+  // ---------- お楽しみ：月ごとの はんこ・表彰状 ----------
+  function monthPrefix(y, m) { return y + "-" + String(m + 1).padStart(2, "0") + "-"; }
+  function daysInMonth(y, m) { return new Date(y, m + 1, 0).getDate(); }
+  function monthCount(data, y, m) {
+    const p = monthPrefix(y, m);
+    return Object.keys(data.days || {}).filter((k) => k.indexOf(p) === 0).length;
+  }
+  // その月にもらった はんこ・表彰（数の少ない順）
+  function awardsFor(data, y, m) {
+    const c = monthCount(data, y, m);
+    const got = AWARDS.filter((a) => c >= a.at);
+    if (c === daysInMonth(y, m)) got.push(KAIKIN);
+    return got;
+  }
+  // 今日の分で新しくもらえたもの（なければ null）
+  function newAward(data, y, m) {
+    const c = monthCount(data, y, m);
+    if (c === daysInMonth(y, m)) return KAIKIN;
+    return AWARDS.find((a) => a.at === c) || null;
+  }
+  // 次の目標の文（今月の残り日数で届かないものは出さない）
+  function nextGoalText(data, y, m, todayDate) {
+    const c = monthCount(data, y, m);
+    const left = daysInMonth(y, m) - todayDate; // 明日から月末までの日数
+    const next = AWARDS.find((a) => a.at > c);
+    if (next && next.at - c <= left) return "あと " + (next.at - c) + "回で「" + next.n + "」";
+    if (c === todayDate && left > 0) return "このまま月末まで毎日で「" + KAIKIN.n + "」";
+    return "";
+  }
+  function hankoHtml(a, small) {
+    if (a === KAIKIN) return '<div class="hanko kaikin' + (small ? " small" : "") + '"><span>皆勤</span></div>';
+    return '<div class="hanko' + (small ? " small" : "") + '">' + a.lines.map((l) => "<span>" + l + "</span>").join("") + "</div>";
+  }
+  function awardHtml(a, y, m) {
+    if (a === KAIKIN) {
+      return '<div class="certificate"><p class="ctitle">皆 勤 賞</p>' +
+        "<p>" + y + "年" + (m + 1) + "月の毎朝、<br>かかさず頭の体操を<br>続けられました。<br>ここに表彰します。</p>" +
+        '<div class="cfoot">' + hankoHtml(a, true) + '<p class="cfrom">あたまの朝ごはん</p></div></div>';
+    }
+    return '<div class="award">' + hankoHtml(a) + "<p>" + (m + 1) + "月の「" + esc(a.n) + "」を<br>もらいました！</p></div>";
   }
 
   // ---------- 画面 ----------
@@ -164,13 +196,14 @@
   function home() {
     const data = migrate(load());
     if (data.lastDone === today.key) return done(data);
+    const c = monthCount(data, now.getFullYear(), now.getMonth());
     const n = count(data);
     show(
       '<p class="date">' + dateText + "</p>" +
       "<h1>あたまの朝ごはん</h1>" +
       '<div class="hero" aria-hidden="true">🍚</div>' +
       '<p class="lead">今日の5問をどうぞ。<br>3分ほどで終わります。</p>' +
-      (n ? '<p class="lead">これまで <b>' + n + "回</b> いただきました</p>" : "") +
+      (c ? '<p class="lead">今月は <b>' + c + "回</b> いただきました</p>" : "") +
       '<div class="spacer"></div>' +
       '<button class="btn btn-main" id="start">はじめる</button>' +
       (n ? '<button class="btn btn-sub" id="stamps">スタンプ帳を見る</button>' : "")
@@ -273,31 +306,30 @@
     return (typeof LIFF_ID !== "undefined" && LIFF_ID) ? "https://liff.line.me/" + LIFF_ID : location.origin + location.pathname;
   }
 
+  // 家族に送る文には正解数を入れない（点数を見せて気落ちさせないため）
   function shareText(data) {
-    const n = count(data);
-    const added = newMeal(n);
-    return "今日の「あたまの朝ごはん」いただきました🍚\n" +
-      total + "問中 " + data.lastScore + "問 せいかい" +
-      (data.bodyDone ? "、体操もしました💪" : "") +
-      "\nこれまで " + n + "回" +
-      (added && n > 1 ? "。朝ごはんに「" + added.n + "」が増えました" + added.e : "") +
+    const y = now.getFullYear(), m = now.getMonth();
+    const c = monthCount(data, y, m);
+    const a = newAward(data, y, m);
+    return "今日の「あたまの朝ごはん」いただきました🍚" +
+      (data.bodyDone ? "\n体操もしました💪" : "") +
+      "\n今月 " + c + "回目" +
+      (a ? "\n" + (m + 1) + "月の「" + a.n + "」をもらいました🎖" : "") +
       "\n" + appUrl();
   }
 
   function done(data) {
-    const n = count(data);
-    const added = newMeal(n);
-    const next = nextMeal(n);
+    const y = now.getFullYear(), m = now.getMonth();
+    const c = monthCount(data, y, m);
+    const a = newAward(data, y, m);
+    const goal = nextGoalText(data, y, m, now.getDate());
     const text = shareText(data);
     const lineUrl = "https://line.me/R/share?text=" + encodeURIComponent(text);
     show(
       '<p class="date">' + dateText + "</p>" +
       "<h1>ごちそうさまでした！</h1>" +
-      '<p class="qlabel">' + n + "回目の 朝ごはん</p>" +
-      trayHtml(n) +
-      (added && n > 1
-        ? '<p class="levelup">🎉 「' + esc(added.n) + "」が 増えました！</p>"
-        : next ? '<p class="nextmeal">あと ' + (next.at - n) + "回で「" + esc(next.n) + "」が 増えます</p>" : "") +
+      (a ? awardHtml(a, y, m) : '<div class="hero small" aria-hidden="true">😊</div>') +
+      '<p class="lead">今月 <b>' + c + "回目</b> の朝ごはん" + (goal ? "<br><small>" + esc(goal) + "</small>" : "") + "</p>" +
       '<div class="card"><p class="big">' + total + "問中 " + data.lastScore + "問 せいかい</p>" +
       (data.bodyDone ? "<p>からだの体操も できました💪</p>" : "") + "</div>" +
       '<div class="spacer"></div>' +
@@ -325,11 +357,11 @@
     const daysIn = new Date(y, m + 1, 0).getDate();
     let cells = WEEK.map((w, i) => '<div class="wd' + (i === 0 ? " sun" : i === 6 ? " sat" : "") + '">' + w + "</div>").join("");
     for (let i = 0; i < first.getDay(); i++) cells += "<div></div>";
-    let monthCount = 0;
+    let mc = 0;
     for (let d = 1; d <= daysIn; d++) {
       const key = dateKey(new Date(y, m, d));
       const got = data.days && data.days[key];
-      if (got) monthCount++;
+      if (got) mc++;
       cells += '<div class="day' + (got ? " got" : "") + (key === today.key ? " today" : "") + '">' +
         '<span class="num">' + d + "</span>" + (got ? '<span class="stamp" aria-label="いただきました">🍚</span>' : "") + "</div>";
     }
@@ -342,7 +374,9 @@
       (offset < 0 ? '<button class="mbtn" id="next">次の月 ▶</button>' : "<span></span>") +
       "</div>" +
       '<div class="cal">' + cells + "</div>" +
-      '<p class="lead">この月は <b>' + monthCount + "回</b>、これまで <b>" + count(data) + "回</b></p>" +
+      '<p class="lead">この月は <b>' + mc + "回</b>" +
+      (offset === 0 && nextGoalText(data, y, m, now.getDate()) ? "<br><small>" + esc(nextGoalText(data, y, m, now.getDate())) + "</small>" : "") + "</p>" +
+      (awardsFor(data, y, m).length ? '<div class="hankos">' + awardsFor(data, y, m).map((a) => hankoHtml(a, true)).join("") + "</div>" : "") +
       '<div class="spacer"></div>' +
       '<button class="btn btn-main" id="back">もどる</button>'
     );
