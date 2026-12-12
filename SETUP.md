@@ -12,7 +12,10 @@ LINEのトーク画面の下にあるメニュー「今日の朝ごはん」を�
 LIFFで開くページは、`https://` で始まる公開URLである必要があります。
 このフォルダのファイル（`index.html` `app.js` `style.css` `questions.js` `config.js`）を、GitHub Pages などの無料の公開先に置きます。
 
-- 公開したURLを控えておきます（例：`https://＜ユーザー名＞.github.io/atama-no-asagohan/`）
+**公開済み（GitHub Pages）**
+- 公開URL：`https://polo-99-note.github.io/atama-no-asagohan/`
+- リポジトリ：https://github.com/PoLo-99-note/atama-no-asagohan
+- `main` ブランチに送ると、1分ほどで公開URLに反映されます。
 
 ## 2. LINE公式アカウントを作る
 
@@ -40,7 +43,7 @@ LIFFで開くページは、`https://` で始まる公開URLである必要が�
    |---|---|
    | LIFFアプリ名 | あたまの朝ごはん |
    | サイズ | **Full** |
-   | エンドポイントURL | 手順1で公開したURL |
+   | エンドポイントURL | `https://polo-99-note.github.io/atama-no-asagohan/` |
    | Scope | 最小限（`openid` のみでよい。プロフィールは使わない） |
    | ボットリンク機能 | Off（あとで通知を足すときに見直す） |
 
