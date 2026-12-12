@@ -1,5 +1,6 @@
 # 毎朝、LINE公式アカウントの友だち全員に「今日の朝ごはん」の通知を送る。
-# 必要なもの：リポジトリの Secrets に LINE_CHANNEL_ACCESS_TOKEN（Messaging API のチャネルアクセストークン）
+# 必要なもの：リポジトリの Secrets に LINE_CHANNEL_ID と LINE_CHANNEL_SECRET（Messaging API のチャネルのもの）
+#   送るたびに、この2つから15分だけ有効な鍵（ステートレスチャネルアクセストークン）を発行して使う。
 # 費用：0円プランは月200通まで。友だち1人につき月30〜31通使う（6人くらいまで）。
 #       上限を超えると請求はされず、送れなくなるだけ（このジョブが失敗し、GitHubからメールが届く）。
 name: 毎朝の通知
@@ -16,17 +17,29 @@ jobs:
     steps:
       - name: LINEで友だち全員に送る
         env:
-          TOKEN: ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}
+          CHANNEL_ID: ${{ secrets.LINE_CHANNEL_ID }}
+          CHANNEL_SECRET: ${{ secrets.LINE_CHANNEL_SECRET }}
           TEXT: |-
             おはようございます☀️
             今日の「あたまの朝ごはん」ができました🍚
             トーク画面の下の「朝ごはん」メニューか、こちらからどうぞ。
             https://liff.line.me/2013142180-I2m6Iyky
         run: |
-          if [ -z "$TOKEN" ]; then
-            echo "Secrets に LINE_CHANNEL_ACCESS_TOKEN が設定されていません"
+          if [ -z "$CHANNEL_ID" ] || [ -z "$CHANNEL_SECRET" ]; then
+            echo "Secrets に LINE_CHANNEL_ID と LINE_CHANNEL_SECRET が設定されていません"
             exit 1
           fi
+          # 15分だけ有効な鍵を発行する
+          TOKEN=$(curl -s -X POST https://api.line.me/oauth2/v3/token \
+            -H "Content-Type: application/x-www-form-urlencoded" \
+            --data-urlencode "grant_type=client_credentials" \
+            --data-urlencode "client_id=$CHANNEL_ID" \
+            --data-urlencode "client_secret=$CHANNEL_SECRET" | jq -r '.access_token // empty')
+          if [ -z "$TOKEN" ]; then
+            echo "鍵の発行に失敗しました。LINE_CHANNEL_ID と LINE_CHANNEL_SECRET が Messaging API のチャネルのものか確認してください"
+            exit 1
+          fi
+          echo "::add-mask::$TOKEN"
           body=$(jq -n --arg t "$TEXT" '{messages: [{type: "text", text: $t}]}')
           status=$(curl -s -o res.json -w '%{http_code}' -X POST https://api.line.me/v2/bot/message/broadcast \
             -H "Content-Type: application/json" \

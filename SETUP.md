@@ -119,19 +119,23 @@ const LIFF_ID = "1234567890-AbCdEfGh";
 3. プロバイダーは、LINEログインのチャネルを作ったときと **同じプロバイダー** を選びます（あとから変えられません）。
 4. プライバシーポリシー・利用規約のURLは空欄のままで進めます。
 
-### 7-2. 送信用の鍵（チャネルアクセストークン）を発行する
-1. [LINE Developers コンソール](https://developers.line.biz/console/) で、同じプロバイダーの中にできた **Messaging API のチャネル** を開きます。
-2. 「Messaging API設定」タブのいちばん下、「チャネルアクセストークン（長期）」の「発行」を押します。
-3. 表示された長い文字列をコピーします。**チャットやメールには貼らないこと。**
+### 7-2. チャネルIDとチャネルシークレットを確かめる
+1. [LINE Developers コンソール](https://developers.line.biz/console/) で、同じプロバイダーの中にできた **Messaging API のチャネル** を開きます（LINEログインのチャネルではない）。
+2. 「**チャネル基本設定**」タブにある「**チャネルID**」と「**チャネルシークレット**」を使います。
+   - 送るたびに、この2つから15分だけ有効な鍵（ステートレスチャネルアクセストークン）をその場で発行するので、長く使える鍵を保管しなくて済みます。
+   - 「アサーション署名キー」や「チャネルアクセストークン（長期）」は使いません。
+3. チャネルシークレットは **チャットやメールには貼らないこと。**
 
-### 7-3. 鍵を GitHub の秘密の保管場所に入れる
-ターミナルで次を実行し、聞かれたらコピーした鍵を貼り付けて Enter を押します（画面には表示されません）。
+### 7-3. 2つを GitHub の秘密の保管場所に入れる
+ターミナルで1つずつ実行し、聞かれたら貼り付けて Enter を押します（画面には表示されません）。
 
 ```bash
-gh secret set LINE_CHANNEL_ACCESS_TOKEN --repo PoLo-99-note/atama-no-asagohan
+gh secret set LINE_CHANNEL_ID --repo PoLo-99-note/atama-no-asagohan
 ```
 
-（GitHubの画面で行う場合：リポジトリの Settings → Secrets and variables → Actions → New repository secret。名前は `LINE_CHANNEL_ACCESS_TOKEN`）
+```bash
+gh secret set LINE_CHANNEL_SECRET --repo PoLo-99-note/atama-no-asagohan
+```
 
 ### 7-4. 自動送信の仕組みを公開する
 `.github/workflows/morning.yml` をGitHubに送ると、毎日 日本時間 9:55 ごろに送信されます（混雑で数分〜遅れることがあるため、少し早めにしている）。
