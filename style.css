@@ -160,3 +160,7 @@ p { margin: 8px 0; }
 .cal .day .stamp { font-size: 24px; line-height: 1.2; }
 .cal .day.got { background: #fde3cc; }
 .cal .day.today { outline: 3px solid var(--accent); }
+
+/* 記録を消す */
+.btn-sub.small { font-size: 16px; min-height: 44px; margin-top: 0; }
+.btn-danger { background: transparent; color: #b3261e; border: 2px solid #e8b4ae; font-size: 22px; min-height: 60px; }

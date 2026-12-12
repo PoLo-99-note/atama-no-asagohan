@@ -1,0 +1,14 @@
+name = "atama-no-asagohan-api"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# LIFF アプリを追加した LINEログインチャネルの ID（LIFF ID の「-」より前の数字）。秘密の値ではない。
+LINE_LOGIN_CHANNEL_ID = "2013142180"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "atama-no-asagohan"
+database_id = "ここにデータベースIDを入れる"
+
+# USER_ID_SALT（利用者番号の変換に使う秘密の値）は、wrangler secret put で登録する。このファイルには書かない。

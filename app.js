@@ -166,6 +166,7 @@
       data.bodyDone = bodyDone;
       data.days[key] = { score: score, body: bodyDone };
       save(data);
+      syncNow(); // サーバーにも送る（つながらなくても、次に開いたときにまとめて送る）
     }
     return data;
   }
@@ -222,7 +223,9 @@
   function esc(s) {
     return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
-  function show(html) {
+  let screen = "home"; // 今表示している画面（記録が届いたときに描き直すため）
+  function show(html, name) {
+    screen = name || "other";
     app.innerHTML = html;
     window.scrollTo(0, 0);
   }
@@ -245,7 +248,8 @@
       (c ? '<p class="lead">今月は <b>' + c + "回</b> いただきました</p>" : "") +
       '<div class="spacer"></div>' +
       '<button class="btn btn-main" id="start">はじめる</button>' +
-      (n ? '<button class="btn btn-sub" id="stamps">スタンプ帳を見る</button>' : "")
+      (n ? '<button class="btn btn-sub" id="stamps">スタンプ帳を見る</button>' : ""),
+      "home"
     );
     on("start", memorize);
     on("stamps", () => stamps(0, home));
@@ -334,7 +338,11 @@
   function initLiff() {
     if (typeof LIFF_ID === "undefined" || !LIFF_ID || !window.liff) return;
     window.liff.init({ liffId: LIFF_ID })
-      .then(() => { liffReady = true; })
+      .then(() => {
+        liffReady = true;
+        // サーバーの記録を取り込み、はじめの画面なら描き直す
+        syncNow().then((changed) => { if (changed && screen === "home") home(); });
+      })
       .catch(() => { /* 失敗してもふつうのWebページとして動かす */ });
   }
   function canPickTarget() {
@@ -369,8 +377,11 @@
       "<h1>ごちそうさまでした！</h1>" +
       (a ? awardHtml(a, y, m) : '<div class="hero small" aria-hidden="true">😊</div>') +
       '<p class="lead">今月 <b>' + c + "回目</b> の朝ごはん" + (goal ? "<br><small>" + esc(goal) + "</small>" : "") + "</p>" +
-      '<div class="card"><p class="big">' + total + "問中 " + data.lastScore + "問 せいかい</p>" +
-      (data.bodyDone ? "<p>からだの体操も できました💪</p>" : "") + "</div>" +
+      // 正解数は端末の中にだけある（ほかの端末で解いた日は出さない）
+      (data.lastScore != null
+        ? '<div class="card"><p class="big">' + total + "問中 " + data.lastScore + "問 せいかい</p>" +
+          (data.bodyDone ? "<p>からだの体操も できました💪</p>" : "") + "</div>"
+        : "") +
       '<div class="spacer"></div>' +
       '<p class="feedback good" id="sent"></p>' +
       '<a class="btn btn-line" id="share" href="' + lineUrl + '" target="_blank" rel="noopener">家族にLINEで送る</a>' +
@@ -417,11 +428,93 @@
       (offset === 0 && nextGoalText(data, y, m, now.getDate()) ? "<br><small>" + esc(nextGoalText(data, y, m, now.getDate())) + "</small>" : "") + "</p>" +
       (awardsFor(data, y, m).length ? '<div class="hankos">' + awardsFor(data, y, m).map((a) => hankoHtml(a, true)).join("") + "</div>" : "") +
       '<div class="spacer"></div>' +
-      '<button class="btn btn-main" id="back">もどる</button>'
+      '<button class="btn btn-main" id="back">もどる</button>' +
+      '<button class="btn btn-sub small" id="erase">記録を消したいとき</button>',
+      "stamps"
     );
     on("prev", () => stamps(offset - 1, back));
     on("next", () => stamps(offset + 1, back));
     on("back", back);
+    on("erase", () => eraseConfirm(() => stamps(offset, back)));
+  }
+
+  // ---------- 記録を消す ----------
+  function eraseConfirm(back) {
+    show(
+      "<h1>記録を消す</h1>" +
+      '<p class="lead">これまでの<b>スタンプと、はんこを<br>すべて消します。</b></p>' +
+      '<p class="note">消した記録は、もとに戻せません。<br>サーバーに保存した記録も消えます。</p>' +
+      '<p class="feedback soft" id="erasemsg"></p>' +
+      '<div class="spacer"></div>' +
+      '<button class="btn btn-main" id="keep">消さずにもどる</button>' +
+      '<button class="btn btn-danger" id="doerase">すべて消す</button>',
+      "erase"
+    );
+    on("keep", back);
+    on("doerase", () => {
+      const btn = document.getElementById("doerase");
+      btn.disabled = true;
+      eraseServer().then((ok) => {
+        if (!ok) {
+          btn.disabled = false;
+          document.getElementById("erasemsg").textContent = "いまは消せませんでした。時間をおいて、もう一度お試しください。";
+          return;
+        }
+        try { localStorage.removeItem(STORE_KEY); } catch (e) { /* 何もしない */ }
+        home();
+      });
+    });
+  }
+
+  // ---------- 記録をサーバーにも保存する ----------
+  // LINEの中で開いたときだけ。LINEの本人確認（IDトークン）を付けて送る。
+  // 送るのは「いただいた日」と「体操をしたか」だけ（正解数は送らない）。
+  function apiReady() {
+    return typeof API_URL !== "undefined" && API_URL && liffReady && window.liff.isLoggedIn() && !!window.liff.getIDToken();
+  }
+  function syncNow() {
+    if (!apiReady()) return Promise.resolve(false);
+    const data = migrate(load());
+    const days = {};
+    Object.keys(data.days).forEach((k) => { days[k] = data.days[k].body ? 1 : 0; });
+    return fetch(API_URL + "/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ idToken: window.liff.getIDToken(), days: days }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((res) => {
+        if (!res || !res.days) return false;
+        // サーバーにだけある日（機種変更・別の端末）を端末に取り込む
+        const d = migrate(load());
+        let changed = false;
+        Object.keys(res.days).forEach((k) => {
+          if (!d.days[k]) { d.days[k] = { score: null, body: !!res.days[k] }; changed = true; }
+          else if (res.days[k] && !d.days[k].body) { d.days[k].body = true; changed = true; }
+        });
+        const keys = Object.keys(d.days).sort();
+        const latest = keys[keys.length - 1];
+        if (latest && (!d.lastDone || latest > d.lastDone)) {
+          d.lastDone = latest;
+          d.lastScore = d.days[latest].score;
+          d.bodyDone = d.days[latest].body;
+          changed = true;
+        }
+        if (changed) save(d);
+        return changed;
+      })
+      .catch(() => false);
+  }
+  function eraseServer() {
+    if (typeof API_URL === "undefined" || !API_URL) return Promise.resolve(true); // サーバーを使っていない
+    if (!apiReady()) return Promise.resolve(false); // LINEの外では、サーバーの記録を消せない
+    return fetch(API_URL + "/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ idToken: window.liff.getIDToken() }),
+    })
+      .then((r) => r.ok)
+      .catch(() => false);
   }
 
   initLiff();
