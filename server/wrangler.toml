@@ -12,3 +12,7 @@ database_name = "atama-no-asagohan"
 database_id = "bafa8995-fda3-4991-a726-400516fdf453"
 
 # USER_ID_SALT（利用者番号の変換に使う秘密の値）は、wrangler secret put で登録する。このファイルには書かない。
+
+# リクエストの記録（ログ）を残さない
+[observability]
+enabled = false
