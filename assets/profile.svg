@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640">
+  <!-- あたまの朝ごはん：LINEプロフィール画像（丸く切り抜かれても収まるよう中央に寄せている） -->
+  <rect width="640" height="640" fill="#f0913f"/>
+
+  <!-- 湯気 -->
+  <g fill="none" stroke="#ffffff" stroke-width="14" stroke-linecap="round" opacity="0.9">
+    <path d="M262 200 C242 172 282 154 262 122"/>
+    <path d="M320 186 C300 158 340 140 320 104"/>
+    <path d="M378 200 C358 172 398 154 378 122"/>
+  </g>
+
+  <!-- ごはん -->
+  <path d="M146 372 A174 146 0 0 1 494 372 Z" fill="#ffffff"/>
+  <g fill="#efe7d6">
+    <ellipse cx="245" cy="305" rx="15" ry="8" transform="rotate(-30 245 305)"/>
+    <ellipse cx="320" cy="262" rx="15" ry="8" transform="rotate(10 320 262)"/>
+    <ellipse cx="395" cy="305" rx="15" ry="8" transform="rotate(30 395 305)"/>
+    <ellipse cx="280" cy="340" rx="15" ry="8" transform="rotate(5 280 340)"/>
+    <ellipse cx="360" cy="340" rx="15" ry="8" transform="rotate(-15 360 340)"/>
+  </g>
+
+  <!-- 茶わん（藍色） -->
+  <path d="M128 366 H512 C508 470 430 522 320 522 C210 522 132 470 128 366 Z" fill="#2f4f86"/>
+  <path d="M138 392 H502" stroke="#f6efe3" stroke-width="10" stroke-linecap="round"/>
+  <g fill="#f6efe3">
+    <circle cx="210" cy="445" r="11"/>
+    <circle cx="265" cy="462" r="11"/>
+    <circle cx="320" cy="468" r="11"/>
+    <circle cx="375" cy="462" r="11"/>
+    <circle cx="430" cy="445" r="11"/>
+  </g>
+  <rect x="258" y="514" width="124" height="28" rx="10" fill="#24406f"/>
+</svg>
