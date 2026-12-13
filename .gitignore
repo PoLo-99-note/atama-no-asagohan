@@ -3,3 +3,10 @@
 server/.wrangler/
 server/node_modules/
 node_modules/
+
+# 秘密のファイルを誤って公開しないため
+*recovery-codes*
+*.pem
+*.key
+.env*
+.dev.vars

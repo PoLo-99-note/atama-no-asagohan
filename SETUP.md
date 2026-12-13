@@ -111,7 +111,12 @@ const LIFF_ID = "1234567890-AbCdEfGh";
 
 ## 7. 毎朝の通知を送る（任意）
 
-毎朝10時ごろ、友だち全員に「今日の朝ごはんができました」とLINEで届けます。費用は0円ですが、**友だち6人くらいまで** です（0円プランは月200通。1人につき月30〜31通使う）。超えても請求はされず、その月は届かなくなるだけです。
+> **現在の仕組み**：毎朝の通知は、Cloudflare の定時実行（`server/` のサーバー、毎日 10:00）で送っている。
+> 秘密の値は `npx wrangler secret put LINE_MSG_CHANNEL_ID` と `LINE_MSG_CHANNEL_SECRET`（server フォルダで実行）で登録する。
+> 送った結果は D1 の `sends` 表（日付と結果のコードだけ）に残る。200＝送れた、409＝同じ日にすでに送った、429＝今月の無料通数を使い切った（請求はない）。
+> 以下の GitHub Actions は、送れなかった日に手動で送るための予備として残している。
+
+毎朝、友だち全員に「今日の朝ごはんができました」とLINEで届けます。費用は0円ですが、**友だち6人くらいまで** です（0円プランは月200通。1人につき月30〜31通使う）。超えても請求はされず、その月は届かなくなるだけです。
 
 ### 7-1. Messaging API を有効にする
 1. [LINE Official Account Manager](https://manager.line.biz/) で「あたまの朝ごはん」を開きます。
@@ -137,14 +142,13 @@ gh secret set LINE_CHANNEL_ID --repo PoLo-99-note/atama-no-asagohan
 gh secret set LINE_CHANNEL_SECRET --repo PoLo-99-note/atama-no-asagohan
 ```
 
-### 7-4. 自動送信の仕組みを公開する
-`.github/workflows/morning.yml` をGitHubに送ると、毎日 日本時間 9:55 ごろに送信されます（混雑で数分〜遅れることがあるため、少し早めにしている）。
+### 7-4. （予備）GitHub から手動で送る仕組み
+`.github/workflows/morning.yml` は、手動で送るときだけ動きます（自動では送らない）。
 
 ### 7-5. 試しに送る
 GitHub のリポジトリの「Actions」→「毎朝の通知」→「Run workflow」で、すぐに送れます。**友だち全員に届き、無料の通数も1人1通ずつ使う** ので、友だちが少ないうちに試すこと。
 
 ### 注意
-- リポジトリを60日間まったく更新しないと、GitHubの決まりで自動送信が止まります。止まったら「Actions」の画面から再開できます。
 - 通知の文を変えたいときは、`morning.yml` の `TEXT` を書き換えます。
 
 ---
