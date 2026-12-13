@@ -11,7 +11,13 @@ binding = "DB"
 database_name = "atama-no-asagohan"
 database_id = "bafa8995-fda3-4991-a726-400516fdf453"
 
-# USER_ID_SALT（利用者番号の変換に使う秘密の値）は、wrangler secret put で登録する。このファイルには書かない。
+# 秘密の値は wrangler secret put で登録する（このファイルには書かない）。
+#   USER_ID_SALT：利用者番号の変換に使う値
+#   LINE_MSG_CHANNEL_ID / LINE_MSG_CHANNEL_SECRET：毎朝の通知に使う Messaging API のチャネルID・シークレット
+
+# 毎朝の通知：毎日 10:00（日本時間）＝ 1:00（UTC）
+[triggers]
+crons = ["0 1 * * *"]
 
 # リクエストの記録（ログ）を残さない
 [observability]

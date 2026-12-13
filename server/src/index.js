@@ -10,6 +10,10 @@
 // POST /delete { idToken }                             → その人の記録をすべて消す
 //
 // idToken は LIFF の liff.getIDToken()。LINE の検証APIで本人確認してから読み書きする。
+//
+// 【毎朝の通知】Cloudflare の定時実行（wrangler.toml の triggers）で、毎日 10:00（日本時間）に
+// 友だち全員へ LINE で送る。送った結果（日付と結果のコード）だけを sends 表に残す。
+// 必要な秘密の値：LINE_MSG_CHANNEL_ID / LINE_MSG_CHANNEL_SECRET（Messaging API のチャネル）
 
 const ALLOWED_ORIGINS = ["https://polo-99-note.github.io"];
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -17,7 +21,19 @@ const MAX_BODY_BYTES = 32 * 1024; // 受け取る大きさの上限
 const MAX_DAYS = 2000; // 1回に受け取る日数の上限（約5年分）
 const FIRST_DAY = "2026-12-01";
 
+const MORNING_TEXT = [
+  "おはようございます☀️",
+  "今日の「あたまの朝ごはん」ができました🍚",
+  "トーク画面の下の「朝ごはん」メニューか、こちらからどうぞ。",
+  "https://liff.line.me/2013142180-I2m6Iyky",
+].join("\n");
+
 export default {
+  // 毎朝の通知（定時実行）
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(sendMorning(env));
+  },
+
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
     const allowed = ALLOWED_ORIGINS.includes(origin);
@@ -104,4 +120,52 @@ async function hmacHex(secret, text) {
   const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const sig = await crypto.subtle.sign("HMAC", key, enc.encode(text));
   return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// ---------- 毎朝の通知 ----------
+function jstDate(ms) {
+  return new Date(ms + 9 * 3600000).toISOString().slice(0, 10);
+}
+// 同じ日に2回動いても二重に送らないよう、日付から決まった再送防止キー（UUIDの形）を作る
+async function retryKeyFor(day) {
+  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("asagohan-morning-" + day)));
+  const x = [...h.slice(0, 16)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return x.slice(0, 8) + "-" + x.slice(8, 12) + "-4" + x.slice(13, 16) + "-8" + x.slice(17, 20) + "-" + x.slice(20, 32);
+}
+// チャネルIDとシークレットから、15分だけ有効な鍵（ステートレスチャネルアクセストークン）を発行する
+async function issueToken(channelId, channelSecret) {
+  if (!channelId || !channelSecret) return null;
+  const res = await fetch("https://api.line.me/oauth2/v3/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "client_credentials", client_id: String(channelId), client_secret: channelSecret }),
+  });
+  if (!res.ok) return null;
+  const data = await res.json();
+  return data.access_token || null;
+}
+async function sendMorning(env) {
+  const day = jstDate(Date.now());
+  let status;
+  try {
+    const token = await issueToken(env.LINE_MSG_CHANNEL_ID, env.LINE_MSG_CHANNEL_SECRET);
+    if (!token) {
+      status = "token_error";
+    } else {
+      const res = await fetch("https://api.line.me/v2/bot/message/broadcast", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + token,
+          "X-Line-Retry-Key": await retryKeyFor(day),
+        },
+        body: JSON.stringify({ messages: [{ type: "text", text: MORNING_TEXT }] }),
+      });
+      // 200：送れた／409：同じ日にすでに送っている／429：今月の無料通数を使い切った（請求はない）
+      status = String(res.status);
+    }
+  } catch (e) {
+    status = "error";
+  }
+  await env.DB.prepare("INSERT OR REPLACE INTO sends (day, status) VALUES (?1, ?2)").bind(day, status).run();
 }

@@ -6,3 +6,9 @@ CREATE TABLE IF NOT EXISTS stamps (
   day TEXT NOT NULL,
   PRIMARY KEY (user_id, day)
 );
+
+-- 毎朝の通知の結果（日付と結果のコードだけ。だれに送ったかは残さない）
+CREATE TABLE IF NOT EXISTS sends (
+  day TEXT PRIMARY KEY,
+  status TEXT NOT NULL
+);
